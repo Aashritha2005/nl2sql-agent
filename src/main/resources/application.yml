@@ -1,0 +1,29 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: nl2sql-agent
+  main:
+    banner-mode: off
+  ai:
+    ollama:
+      base-url: http://localhost:11434
+      chat:
+        options:
+          model: qwen2.5-coder:7b
+          temperature: 0.0
+
+nl2sql:
+  # ollama = real local model, stub = offline keyword stand-in (no model needed)
+  model: ollama
+  db:
+    path: ./data/college.db
+    reset-on-start: false
+  query:
+    max-rows: 200
+    timeout-seconds: 5
+
+logging:
+  level:
+    root: INFO

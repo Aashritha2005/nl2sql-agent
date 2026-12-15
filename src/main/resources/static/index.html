@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ask the college database</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; max-width: 900px;
+           margin: 40px auto; padding: 0 16px; line-height: 1.5; }
+    h1 { font-size: 1.4rem; margin-bottom: 4px; }
+    p.sub { margin-top: 0; opacity: .7; font-size: .9rem; }
+    form { display: flex; gap: 8px; margin: 20px 0; }
+    input[type=text] { flex: 1; padding: 10px 12px; font-size: 1rem; border: 1px solid #8888;
+                       border-radius: 6px; background: transparent; color: inherit; }
+    button { padding: 10px 18px; font-size: 1rem; border-radius: 6px; border: 0;
+             background: #2f6feb; color: #fff; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: default; }
+    .card { border: 1px solid #8884; border-radius: 8px; padding: 14px 16px; margin: 14px 0; }
+    .label { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; opacity: .6; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .88rem; }
+    pre { white-space: pre-wrap; word-break: break-word; margin: 6px 0 0; }
+    table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #8883; }
+    th { font-weight: 600; }
+    .error { color: #d33; }
+    .examples { font-size: .85rem; opacity: .8; }
+    .examples button { background: none; color: inherit; border: 1px solid #8884;
+                       padding: 4px 10px; font-size: .85rem; margin: 4px 6px 0 0; }
+  </style>
+</head>
+<body>
+  <h1>Ask the college database</h1>
+  <p class="sub">A question in plain English becomes one SQL statement, runs read-only, and shows the answer with the SQL.</p>
+
+  <form id="ask">
+    <input id="question" type="text" placeholder="How many students are enrolled in each course?" autocomplete="off" required>
+    <button id="go" type="submit">Ask</button>
+  </form>
+
+  <div class="examples">
+    Try:
+    <button type="button" data-q="How many students are there?">How many students are there?</button>
+    <button type="button" data-q="How many students are enrolled in each course?">Enrollments per course</button>
+    <button type="button" data-q="Which enrollments have marks above 90?">Marks above 90</button>
+    <button type="button" data-q="What is the average cgpa?">Average CGPA</button>
+  </div>
+
+  <div id="out"></div>
+
+  <script>
+    const form = document.getElementById('ask');
+    const input = document.getElementById('question');
+    const out = document.getElementById('out');
+    const go = document.getElementById('go');
+
+    document.querySelectorAll('.examples button').forEach(function (b) {
+      b.addEventListener('click', function () { input.value = b.dataset.q; form.requestSubmit(); });
+    });
+
+    function escapeHtml(value) {
+      return String(value === null || value === undefined ? '' : value)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      const question = input.value.trim();
+      if (!question) return;
+      go.disabled = true;
+      out.innerHTML = '<p class="sub">Thinking...</p>';
+      try {
+        const response = await fetch('/api/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question: question })
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          out.innerHTML = '<div class="card"><div class="label">Rejected</div>' +
+            '<p class="error">' + escapeHtml(data.message) + '</p>' +
+            (data.rejectedSql ? '<pre>' + escapeHtml(data.rejectedSql) + '</pre>' : '') + '</div>';
+          return;
+        }
+        let html = '<div class="card"><div class="label">Answer</div><p>' + escapeHtml(data.answer) + '</p></div>';
+        html += '<div class="card"><div class="label">SQL that ran</div><pre>' + escapeHtml(data.sql) + '</pre></div>';
+        if (data.rows.length) {
+          html += '<div class="card"><div class="label">Rows (' + data.rowCount +
+            (data.truncated ? ', truncated' : '') + ')</div><table><thead><tr>';
+          data.columns.forEach(function (c) { html += '<th>' + escapeHtml(c) + '</th>'; });
+          html += '</tr></thead><tbody>';
+          data.rows.forEach(function (row) {
+            html += '<tr>';
+            row.forEach(function (cell) { html += '<td>' + escapeHtml(cell) + '</td>'; });
+            html += '</tr>';
+          });
+          html += '</tbody></table></div>';
+        }
+        out.innerHTML = html;
+      } catch (err) {
+        out.innerHTML = '<div class="card"><p class="error">Request failed: ' + escapeHtml(err.message) + '</p></div>';
+      } finally {
+        go.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
