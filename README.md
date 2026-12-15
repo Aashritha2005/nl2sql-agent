@@ -224,6 +224,9 @@ not reachable or stub does not know the question).
 mvn test
 ```
 
+GitHub Actions runs the same command on every push (`.github/workflows/tests.yml`, JDK 17 on
+ubuntu-latest). The run on the first push of this repo was green: 38 tests, 0 failures.
+
 38 tests, no network and no API key needed:
 
 - `SqlGuardTest` (16) - accepts SELECT, joins, CTEs; rejects INSERT, UPDATE, DELETE, DROP, ALTER,
